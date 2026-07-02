@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Soin Mölkky Scoring System</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind カスタム設定（A:緑、B:ピンク、C:青、D:オレンジ、E:紫の配色） -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brandA: {
+              light: '#ecfdf5', // emerald-50
+              medium: '#10b981', // emerald-500
+              dark: '#047857', // emerald-700
+              hover: '#059669', // emerald-600
+              text: '#065f46' // emerald-800
+            },
+            brandB: {
+              light: '#fdf2f8', // pink-50
+              medium: '#ec4899', // pink-500
+              dark: '#be185d', // pink-700
+              hover: '#db2777', // pink-600
+              text: '#9d174d' // pink-800
+            },
+            brandC: {
+              light: '#f0f9ff', // sky-50
+              medium: '#0ea5e9', // sky-500
+              dark: '#0369a1', // sky-700
+              hover: '#0284c7', // sky-600
+              text: '#075985' // sky-800
+            },
+            brandD: {
+              light: '#fffbeb', // amber-50
+              medium: '#f59e0b', // amber-500
+              dark: '#b45309', // amber-700
+              hover: '#d97706', // amber-600
+              text: '#78350f' // amber-800
+            },
+            brandE: {
+              light: '#faf5ff', // purple-50
+              medium: '#a855f7', // purple-500
+              dark: '#7e22ce', // purple-700
+              hover: '#9333ea', // purple-600
+              text: '#6b21a8' // purple-800
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- FontAwesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* スムーズなトランジション */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* タップ時のバウンス防止 */
+    button {
+      touch-action: manipulation;
+    }
+    /* スムーズなスケール */
+    .scale-102 {
+      transform: scale(1.02);
+    }
+    /* 投げないプレイヤーのセルのための斜線・網掛け（グレーアウト）デザイン */
+    .bg-slant-gray {
+      background: repeating-linear-gradient(
+        45deg,
+        #f8fafc,
+        #f8fafc 4px,
+        #f1f5f9 4px,
+        #f1f5f9 8px
+      );
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col antialiased">
+
+  <!-- 共通ヘッダー -->
+  <header class="bg-brandA-dark text-white shadow-md px-4 py-3 sticky top-0 z-10 flex justify-between items-center">
+    <div class="flex items-center space-x-2">
+      <i class="fa-solid fa-trophy text-yellow-300 text-lg"></i>
+      <div>
+        <h1 class="font-black text-sm tracking-wider leading-none">Soin Mölkky Scoring System</h1>
+        <p class="text-[9px] text-emerald-100 mt-1 font-bold">モルック・リアルタイムスコア</p>
+      </div>
+    </div>
+    <div id="connection-status-container">
+      <!-- 接続状況が動的に入ります -->
+    </div>
+  </header>
+
+  <!-- 通知バナー -->
+  <div id="notification-banner" class="fixed top-14 left-1/2 transform -translate-x-1/2 z-50 w-11/12 max-w-md shadow-lg rounded-xl p-3 text-sm font-semibold flex items-center justify-between transition-all duration-300 hidden">
+    <span id="notification-message"></span>
+    <button onclick="hideNotification()" class="text-white hover:opacity-80 ml-2">✕</button>
+  </div>
+
+  <!-- メインコンテンツ領域 -->
+  <main class="flex-grow flex flex-col max-w-lg w-full mx-auto p-4">
+
+    <!-- 1. ホーム画面 -->
+    <div id="screen-home" class="screen flex-grow flex flex-col justify-center space-y-6 py-6 fade-in">
+      <div class="text-center space-y-2">
+        <div class="inline-block bg-emerald-100 p-5 rounded-3xl text-brandA-dark mx-auto mb-2 shadow-sm">
+          <svg viewBox="0 0 100 80" class="w-16 h-16 fill-current">
+            <rect x="10" y="20" width="12" height="45" rx="2" transform="rotate(-25 10 20)" />
+            <polygon points="50,15 62,15 62,45 50,45" />
+            <polygon points="66,10 78,10 78,40 66,40" />
+            <polygon points="58,25 70,25 70,55 58,55" />
+            <circle cx="56" cy="25" r="1.5" class="text-white" />
+            <circle cx="72" cy="20" r="1.5" class="text-white" />
+          </svg>
+        </div>
+        <h2 class="text-xl font-black text-slate-800 tracking-tight">大会スコアをチーム全員で共有</h2>
+        <p class="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+          メンバー全員のスマホから同じ試合に同時アクセス！リアルタイムでスコアを入力・観戦できます。
+        </p>
+      </div>
+
+      <div class="space-y-4">
+        <button onclick="changeScreen('create')" class="w-full bg-brandA-dark hover:bg-brandA-hover text-white font-bold py-4 px-6 rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center space-x-3 text-base">
+          <i class="fa-solid fa-plus"></i>
+          <span>新しい試合を始める</span>
+        </button>
+
+        <div class="relative flex py-2 items-center">
+          <div class="flex-grow border-t border-slate-300"></div>
+          <span class="flex-shrink mx-4 text-slate-400 text-[10px] font-bold uppercase tracking-wider">または</span>
+          <div class="flex-grow border-t border-slate-300"></div>
+        </div>
+
+        <!-- 既存の部屋に入る -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-slate-700 text-xs flex items-center">
+            <i class="fa-solid fa-share-nodes text-brandA-dark mr-1.5"></i>
+            お仲間の作成した部屋に参加する
+          </h3>
+          <div class="flex space-x-2">
+            <input
+              type="number"
+              pattern="[0-9]*"
+              id="join-room-id"
+              placeholder="4桁の部屋番号 (例: 1234)"
+              class="flex-grow border border-slate-300 rounded-xl px-4 py-3 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-brandA-medium"
+            />
+            <button onclick="joinGame()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-5 rounded-xl transition-all text-sm">
+              参加
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 flex space-x-3 text-brandA-text text-xs leading-relaxed">
+        <i class="fa-solid fa-circle-info text-brandA-medium text-base mt-0.5"></i>
+        <div class="space-y-1">
+          <p class="font-bold">マルチチーム対戦対応（最大5チーム）</p>
+          <p class="text-brandA-dark opacity-90">
+            50点ピッタリルール、連続3回ミス失格判定をすべて自動で処理。複数のチームでも完全に交互に投げる順番を自動調整します。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 試合作成画面 -->
+    <div id="screen-create" class="screen flex-grow flex flex-col justify-between space-y-5 py-2 hidden fade-in">
+      <div class="space-y-4">
+        <div class="flex items-center space-x-2">
+          <button onclick="changeScreen('home')" class="p-2 hover:bg-slate-200 rounded-full transition-colors">
+            <i class="fa-solid fa-arrow-left text-slate-600 text-lg"></i>
+          </button>
+          <h2 class="text-lg font-black text-slate-800">試合のセットアップ</h2>
+        </div>
+
+        <!-- チーム設定用コンテナ -->
+        <div id="teams-setup-container" class="space-y-4">
+          <!-- JSで動的に構築されます -->
+        </div>
+
+        <!-- ルール設定 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-[10px] text-slate-400 uppercase tracking-wider">モルック基本ルール設定</h3>
+          
+          <div class="flex items-center justify-between p-1">
+            <div>
+              <span class="text-xs font-bold text-slate-700 block">50点ジャスト勝利ルール</span>
+              <span class="text-[10px] text-slate-400 block">50点を超えたら25点に戻します</span>
+            </div>
+            <input
+              type="checkbox"
+              id="rule-50"
+              checked
+              class="w-4 h-4 accent-brandA-medium rounded"
+            />
+          </div>
+
+          <div class="flex items-center justify-between p-1 border-t border-slate-100 pt-3">
+            <div>
+              <span class="text-xs font-bold text-slate-700 block">3回連続ミス（0点）失格ルール</span>
+              <span class="text-[10px] text-slate-400 block">連続で3回得点できなかったプレイヤーは失格</span>
+            </div>
+            <input
+              type="checkbox"
+              id="rule-3miss"
+              checked
+              class="w-4 h-4 accent-brandA-medium rounded"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- ゲーム開始アクション -->
+      <div class="space-y-2 pt-4">
+        <button
+          onclick="createGame('online')"
+          id="btn-start-online"
+          class="w-full bg-brandA-dark hover:bg-brandA-hover text-white font-bold py-3 px-6 rounded-2xl shadow-md flex items-center justify-center space-x-2 text-sm transition-all"
+        >
+          <i class="fa-solid fa-wifi"></i>
+          <span>オンライン対戦を開始（リアルタイム同期）</span>
+        </button>
+
+        <button
+          onclick="createGame('local')"
+          class="w-full bg-slate-800 hover:bg-slate-750 text-white font-bold py-2.5 px-6 rounded-2xl shadow-sm transition-all text-xs flex items-center justify-center space-x-1.5"
+        >
+          <i class="fa-solid fa-mobile-screen"></i>
+          <span>ローカル対戦（このスマホ1台でスコア入力）</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. ゲームメイン画面 -->
+    <div id="screen-game" class="screen flex-grow flex flex-col space-y-3 hidden fade-in">
+      
+      <!-- オンライン時の部屋共有ヘッダー -->
+      <div id="room-share-bar" class="bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl flex items-center justify-between shadow-xs hidden">
+        <div class="space-y-0.5">
+          <span class="text-[9px] text-brandA-text font-bold block leading-none">お仲間のスマホから参加するための部屋コード:</span>
+          <span id="display-room-id" class="text-lg font-black text-brandA-text tracking-wider">----</span>
+        </div>
+        <button
+          onclick="copyRoomId()"
+          class="bg-brandA-dark hover:bg-brandA-hover text-white text-[10px] font-bold py-1.5 px-2.5 rounded-lg flex items-center space-x-1 transition-all"
+        >
+          <i id="copy-icon" class="fa-solid fa-copy"></i>
+          <span id="copy-text">コード共有</span>
+        </button>
+      </div>
+
+      <!-- タブの切り替え -->
+      <div class="flex bg-slate-200 p-1 rounded-xl">
+        <button
+          onclick="switchTab('input')"
+          id="tab-btn-input"
+          class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center space-x-1 bg-white text-brandA-text shadow-sm"
+        >
+          <i class="fa-solid fa-user-check"></i>
+          <span>スコア入力</span>
+        </button>
+        <button
+          onclick="switchTab('sheet')"
+          id="tab-btn-sheet"
+          class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center space-x-1 text-slate-600 hover:text-slate-800"
+        >
+          <i class="fa-solid fa-users"></i>
+          <span>スコア表</span>
+        </button>
+      </div>
+
+      <!-- ----------------- 【タブ A: スコア入力】 ----------------- -->
+      <div id="tab-content-input" class="tab-content flex-grow flex flex-col space-y-4">
+        
+        <!-- 簡易得点インジケータ（チーム総得点、複数チームに対応して動的描画） -->
+        <div id="score-cards-container" class="grid gap-3">
+          <!-- JSでチーム数に合わせて動的構築されます -->
+        </div>
+
+        <!-- 現在の投擲者表示 -->
+        <div id="turn-indicator-card" class="p-4 rounded-2xl text-center space-y-2 border shadow-sm transition-all">
+          <span class="text-[10px] font-bold text-slate-500 block uppercase tracking-wider">
+            第 <span id="display-inning">1</span> イニング • 現在の投擲
+          </span>
+          <span id="display-player-name" class="text-xl font-black text-slate-850 block">
+            プレイヤー1 さん
+          </span>
+          <div class="flex justify-center items-center space-x-2">
+            <span id="display-team-badge" class="text-[10px] font-black px-2.5 py-1 rounded-full">
+              チームA
+            </span>
+            <span class="text-[10px] font-bold text-slate-500">
+              投擲順: <span id="display-player-order">1</span>番
+            </span>
+          </div>
+          <!-- 連続ミス警告エリア -->
+          <div id="miss-warning-container" class="hidden">
+            <span id="miss-warning-text" class="text-[10px] text-rose-600 font-bold bg-rose-50 border border-rose-100 p-1 rounded-lg inline-block mt-1">
+              ⚠️ 警告
+            </span>
+          </div>
+        </div>
+
+        <!-- 勝利演出画面 (非表示がデフォルト) -->
+        <div id="win-celebration-card" class="bg-gradient-to-br from-yellow-400 to-amber-500 text-white p-6 rounded-2xl text-center space-y-3 shadow-md hidden">
+          <i class="fa-solid fa-award text-5xl text-yellow-100 animate-bounce"></i>
+          <h3 class="text-xl font-black">GAME FINISHED!</h3>
+          <p class="text-xs opacity-90">見事 50点ちょうど に到達した勝者は...</p>
+          <p id="winner-team-name" class="text-2xl font-black tracking-wide drop-shadow-md">🏆 チーム 🏆</p>
+          <button onclick="confirmResetGame()" class="mt-3 bg-white text-amber-600 hover:bg-slate-50 font-black px-5 py-2 rounded-xl shadow-sm text-xs transition-all">
+            新しいゲームを始める
+          </button>
+        </div>
+
+        <!-- スコア入力パネル（ボタン群） -->
+        <div id="input-panel" class="space-y-3">
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider block text-center">
+            倒した本数 (点数) を選んでタップ
+          </span>
+
+          <!-- 1〜12のグリッド -->
+          <div class="grid grid-cols-4 gap-2">
+            <button onclick="inputScore(1)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">1<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(2)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">2<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(3)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">3<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(4)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">4<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(5)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">5<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(6)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">6<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(7)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">7<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(8)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">8<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(9)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">9<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(10)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">10<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(11)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">11<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+            <button onclick="inputScore(12)" class="score-btn bg-white hover:bg-slate-50 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm transition-all flex flex-col items-center justify-center">12<span class="text-[9px] text-slate-400 font-normal">点</span></button>
+          </div>
+
+          <!-- ミス・スキップの特別キー -->
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              onclick="inputScore(0)"
+              class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold py-3 rounded-xl shadow-xs transition-all text-xs flex flex-col items-center justify-center"
+            >
+              <span class="font-black text-sm">0 点 (ミス)</span>
+              <span class="text-[9px] opacity-75">あたらなかった</span>
+            </button>
+
+            <button
+              onclick="inputScore('-')"
+              class="bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 font-bold py-3 rounded-xl shadow-xs transition-all text-xs flex flex-col items-center justify-center"
+            >
+              <span class="font-black text-sm">— (パス)</span>
+              <span class="text-[9px] opacity-75">スキップする</span>
+            </button>
+          </div>
+
+          <!-- コントロール（戻る） -->
+          <div class="flex space-x-2 pt-2">
+            <button
+              onclick="undoLastAction()"
+              id="btn-undo"
+              class="flex-1 bg-white text-slate-600 border border-slate-300 font-bold py-2.5 rounded-xl shadow-xs hover:bg-slate-50 transition-all text-xs flex items-center justify-center space-x-1.5"
+            >
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>1手戻す (Undo)</span>
+            </button>
+
+            <button
+              onclick="confirmResetGame()"
+              class="bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 font-bold px-3 rounded-xl transition-all text-xs flex items-center justify-center space-x-1"
+              title="ゲームリセット"
+            >
+              <i class="fa-solid fa-trash-can"></i>
+              <span>最初から</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ----------------- 【タブ B: スコア表】 ----------------- -->
+      <div id="tab-content-sheet" class="tab-content flex-grow flex flex-col space-y-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden">
+        <div class="flex justify-between items-center px-1">
+          <span class="text-[10px] font-bold text-slate-400">
+            ※ 画面幅いっぱいに収まるよう自動調整されています
+          </span>
+          <button
+            onclick="undoLastAction()"
+            id="sheet-btn-undo"
+            class="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1 px-2.5 rounded-lg flex items-center space-x-1 transition-all"
+          >
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>1手戻す</span>
+          </button>
+        </div>
+
+        <!-- スコア表テーブル（はみ出し防止：w-full table-fixed で画面幅に固定） -->
+        <div class="border border-slate-300 rounded-xl overflow-hidden w-full">
+          <table id="score-sheet-table" class="w-full table-fixed border-collapse text-slate-800">
+            <!-- JavaScriptで完全に動的にヘッダー、投擲順、合計欄をチーム数にあわせて生成します -->
+          </table>
+        </div>
+
+        <!-- 現在のポイント＆残り得点数のサマリー表示エリア -->
+        <div id="score-summary-footer" class="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <!-- デフォルトで動的生成されます -->
+        </div>
+
+      </div>
+
+      <!-- ホームへ戻るリンク -->
+      <div class="pt-2 text-center">
+        <button
+          onclick="confirmLeaveGame()"
+          class="text-xs text-slate-400 hover:text-slate-600 underline"
+        >
+          ホーム画面に戻る (一時退室)
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- フッター -->
+  <footer class="text-center py-4 text-[10px] text-slate-400 bg-slate-100 border-t border-slate-200">
+    <p>© 2026 Soin Mölkky Scoring System | リアルタイム・スコア共有</p>
+  </footer>
+
+  <!-- Firebase & App Script logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    // アプリ状態データ
+    let state = {
+      screen: 'home',
+      activeTab: 'input',
+      connectionMode: 'local', // 'online' | 'local'
+      roomId: '',
+      user: null,
+      use50Rule: true,
+      use3MissRule: true,
+      teamIds: ['teamA', 'teamB'], // チームの表示順
+      teams: {
+        teamA: { name: 'チームA', players: [], brand: 'brandA' },
+        teamB: { name: 'チームB', players: [], brand: 'brandB' }
+      },
+      history: [], // { id, inning, teamId, playerIdx, score, cumulative, isBust, isMiss }
+      currentTurn: {
+        teamId: 'teamA',
+        inning: 1
+      },
+      status: 'playing',
+      winner: null
+    };
+
+    // Firebase接続周り
+    let db = null;
+    let auth = null;
+    let appId = 'molkky-score-app';
+    let firebaseAvailable = false;
+    let unsubscribeSnapshot = null;
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        appId = typeof __app_id !== 'undefined' ? __app_id : 'molkky-score-app';
+        firebaseAvailable = true;
+
+        signInAnonymously(auth).then((cred) => {
+          state.user = cred.user;
+        }).catch(err => {
+          console.warn("Anonymously signin failed", err);
+        });
+      }
+    } catch (e) {
+      console.warn("Firebase initialization skipped, running in local-only mode.", e);
+    }
+
+    // チームを動的に追加
+    window.addTeam = function() {
+      const currentCount = state.teamIds.length;
+      if (currentCount >= 5) {
+        showNotification("最大5チームまで追加可能です。", "error");
+        return;
+      }
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const nextLetter = alphabet[currentCount]; // C, D, E
+      const nextTeamId = `team${nextLetter}`;
+      const brands = ['brandA', 'brandB', 'brandC', 'brandD', 'brandE'];
+      const nextBrand = brands[currentCount];
+
+      state.teamIds.push(nextTeamId);
+      state.teams[nextTeamId] = {
+        name: `チーム${nextLetter}`,
+        players: [],
+        brand: nextBrand
+      };
+
+      renderSetupForm();
+      showNotification(`「チーム${nextLetter}」を追加しました。`, "success");
+    };
+
+    // チームを動的に削除
+    window.removeTeam = function(teamId) {
+      if (state.teamIds.length <= 2) {
+        showNotification("最低2つのチームが必要です。", "error");
+        return;
+      }
+      const teamName = state.teams[teamId].name;
+      state.teamIds = state.teamIds.filter(id => id !== teamId);
+      delete state.teams[teamId];
+      renderSetupForm();
+      showNotification(`「${teamName}」を削除しました。`, "info");
+    };
+
+    // ----------------------------------------------------
+    // ドム変更・レンダリング・UIロジック
+    // ----------------------------------------------------
+
+    // 画面切り替え
+    window.changeScreen = function(screenName) {
+      state.screen = screenName;
+      document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`screen-${screenName}`).classList.remove('hidden');
+      
+      if (screenName === 'create') {
+        renderSetupForm();
+      }
+      hideNotification();
+    };
+
+    // タブ切り替え
+    window.switchTab = function(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+      document.getElementById(`tab-content-${tabName}`).classList.remove('hidden');
+
+      const btnInput = document.getElementById('tab-btn-input');
+      const btnSheet = document.getElementById('tab-btn-sheet');
+
+      if (tabName === 'input') {
+        btnInput.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center space-x-1 bg-white text-brandA-text shadow-sm";
+        btnSheet.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center space-x-1 text-slate-600 hover:text-slate-800";
+      } else {
+        btnSheet.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center space-x-1 bg-white text-brandA-text shadow-sm";
+        btnInput.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center space-x-1 text-slate-600 hover:text-slate-800";
+        renderScoreSheet();
+      }
+    };
+
+    // 通知メッセージ
+    window.showNotification = function(message, type = 'info') {
+      const banner = document.getElementById('notification-banner');
+      const msg = document.getElementById('notification-message');
+      
+      msg.textContent = message;
+      banner.className = `fixed top-14 left-1/2 transform -translate-x-1/2 z-50 w-11/12 max-w-md shadow-lg rounded-xl p-3 text-sm font-semibold flex items-center justify-between transition-all duration-300 ${
+        type === 'success' ? 'bg-emerald-500 text-white' : 
+        type === 'error' ? 'bg-rose-500 text-white' : 'bg-sky-500 text-white'
+      }`;
+      banner.classList.remove('hidden');
+    };
+
+    window.hideNotification = function() {
+      document.getElementById('notification-banner').classList.add('hidden');
+    };
+
+    // 接続ステータスバーの更新
+    function updateConnectionStatus() {
+      const container = document.getElementById('connection-status-container');
+      if (!container) return;
+
+      if (state.screen === 'game') {
+        if (state.connectionMode === 'online') {
+          container.innerHTML = `
+            <div class="flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-900 border border-emerald-600">
+              <i class="fa-solid fa-wifi text-emerald-300 animate-pulse mr-1"></i>
+              <span>同期中: ${state.roomId}</span>
+            </div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-700 text-slate-350">
+              <i class="fa-solid fa-wifi-slash text-slate-400 mr-1"></i>
+              <span>ローカル</span>
+            </div>
+          `;
+        }
+      } else {
+        container.innerHTML = '';
+      }
+    }
+
+    // セットアップフォームのレンダリング
+    function renderSetupForm() {
+      const container = document.getElementById('teams-setup-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      state.teamIds.forEach((tId, idx) => {
+        const team = state.teams[tId];
+        const isDefaultTeam = idx < 2; // チームA & チームBは削除不可
+        const brand = team.brand;
+        const alphabetLetter = tId.slice(-1); // A, B, C, D, E
+        const orderLabel = idx === 0 ? '先攻' : (idx === 1 ? '後攻' : `${idx + 1}番手`);
+
+        let playersHTML = '';
+        for (let pIdx = 0; pIdx < 4; pIdx++) {
+          const playerVal = team.players[pIdx] || '';
+          playersHTML += `
+            <div class="flex items-center space-x-1.5 bg-${brand}-light rounded-lg p-1.5 px-2.5 border border-${brand}-medium/20">
+              <span class="text-[10px] font-bold text-${brand}-medium">${pIdx + 1}</span>
+              <input
+                type="text"
+                id="player-${alphabetLetter.toLowerCase()}-${pIdx}"
+                value="${playerVal}"
+                placeholder="プレイヤー${pIdx + 1}"
+                class="bg-transparent text-xs w-full font-semibold text-${brand}-text focus:outline-none"
+              />
+            </div>
+          `;
+        }
+
+        const deleteButton = !isDefaultTeam ? `
+          <button type="button" onclick="removeTeam('${tId}')" class="text-rose-500 hover:text-rose-700 text-xs font-bold flex items-center space-x-1">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>このチームを削除</span>
+          </button>
+        ` : '';
+
+        container.innerHTML += `
+          <!-- ${team.name} 設定カード -->
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-${brand}-medium/30 space-y-3 fade-in">
+            <div class="flex justify-between items-center">
+              <span class="bg-${brand}-light text-${brand}-text text-xs font-black px-3 py-1 rounded-full border border-${brand}-medium/20">${orderLabel} (チーム${alphabetLetter})</span>
+              ${deleteButton}
+            </div>
+            <input
+              type="text"
+              id="input-${tId}-name"
+              value="${team.name}"
+              placeholder="チーム名"
+              class="w-full font-black text-base border-b border-${brand}-medium/20 py-1.5 text-${brand}-text focus:outline-none focus:border-${brand}-medium bg-transparent"
+            />
+            
+            <div class="space-y-2 mt-2">
+              <label class="text-[10px] font-bold text-slate-400 block">プレイヤー名（入力したメンバーだけで交互にプレイできます）</label>
+              <div class="grid grid-cols-2 gap-2">
+                ${playersHTML}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      // チームが5チーム未満であれば、「チームを追加」ボタンをレンダリング
+      if (state.teamIds.length < 5) {
+        container.innerHTML += `
+          <div class="flex justify-center py-2">
+            <button type="button" onclick="addTeam()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-6 rounded-2xl text-xs flex items-center space-x-1.5 shadow-sm transition-all w-full justify-center">
+              <i class="fa-solid fa-users-plus text-base"></i>
+              <span>＋ チームを追加する</span>
+            </button>
+          </div>
+        `;
+      }
+
+      // オンライン対戦開始ボタンの活性制御
+      const btnOnline = document.getElementById('btn-start-online');
+      if (!firebaseAvailable) {
+        btnOnline.disabled = true;
+        btnOnline.className = "w-full bg-slate-300 text-slate-500 font-bold py-3 px-6 rounded-2xl shadow-md cursor-not-allowed flex items-center justify-center space-x-2 text-sm";
+      }
+    }
+
+    // 新規ゲーム作成
+    window.createGame = async function(mode) {
+      const newTeams = {};
+      const newTeamIds = [...state.teamIds];
+      let hasEmptyTeam = false;
+
+      newTeamIds.forEach(tId => {
+        const teamInputName = document.getElementById(`input-${tId}-name`).value.trim() || state.teams[tId].name;
+        const letter = tId.slice(-1).toLowerCase();
+        const players = [];
+
+        // 入力された名前だけを配列に格納
+        for (let i = 0; i < 4; i++) {
+          const val = document.getElementById(`player-${letter}-${i}`).value.trim();
+          if (val) players.push(val);
+        }
+
+        if (players.length === 0) {
+          hasEmptyTeam = true;
+        }
+
+        newTeams[tId] = {
+          name: teamInputName,
+          players: players,
+          brand: state.teams[tId].brand
+        };
+      });
+
+      if (hasEmptyTeam) {
+        showNotification("すべてのチームに少なくとも1人以上のプレイヤー名を入力してください。", "error");
+        return;
+      }
+
+      const generatedId = mode === 'online' 
+        ? Math.floor(1000 + Math.random() * 9000).toString() 
+        : 'LOC-' + Math.floor(100 + Math.random() * 900);
+
+      const rules50 = document.getElementById('rule-50').checked;
+      const rules3Miss = document.getElementById('rule-3miss').checked;
+
+      state = {
+        ...state,
+        screen: 'game',
+        activeTab: 'input',
+        connectionMode: mode,
+        roomId: generatedId,
+        use50Rule: rules50,
+        use3MissRule: rules3Miss,
+        teamIds: newTeamIds,
+        teams: newTeams,
+        history: [],
+        currentTurn: {
+          teamId: newTeamIds[0],
+          inning: 1
+        },
+        status: 'playing',
+        winner: null
+      };
+
+      if (mode === 'online' && firebaseAvailable) {
+        try {
+          const gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'games', generatedId);
+          await setDoc(gameDocRef, state);
+          showNotification(`部屋番号「${generatedId}」を作成しました！同期を開始します。`, "success");
+          startSyncListener(generatedId);
+        } catch (err) {
+          console.error("Firebase save error:", err);
+          showNotification("オンライン保存に失敗したため、ローカルで開始します。", "error");
+          state.connectionMode = 'local';
+        }
+      } else {
+        showNotification("ローカルモードで開始しました。", "success");
+      }
+
+      updateConnectionStatus();
+      updateGameUI();
+      switchTab('input');
+      changeScreen('game');
+    };
+
+    // 部屋に入る
+    window.joinGame = async function() {
+      const enteredId = document.getElementById('join-room-id').value.trim();
+      if (!enteredId || enteredId.length !== 4) {
+        showNotification("4桁の部屋番号を入力してください。", "error");
+        return;
+      }
+
+      if (!firebaseAvailable) {
+        showNotification("現在オンライン機能が利用できません（ローカル専用です）", "error");
+        return;
+      }
+
+      showNotification("ゲームを探しています...", "info");
+
+      try {
+        const gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'games', enteredId);
+        const docSnap = await getDoc(gameDocRef);
+
+        if (docSnap.exists()) {
+          state = docSnap.data();
+          state.screen = 'game';
+          state.activeTab = 'input';
+          state.connectionMode = 'online';
+          state.roomId = enteredId;
+          
+          showNotification(`部屋「${enteredId}」に接続しました。`, "success");
+          startSyncListener(enteredId);
+          
+          updateConnectionStatus();
+          updateGameUI();
+          switchTab('input');
+          changeScreen('game');
+        } else {
+          showNotification(`部屋番号「${enteredId}」が見つかりませんでした。`, "error");
+        }
+      } catch (err) {
+        console.error("Firestore error:", err);
+        showNotification("部屋への接続中にエラーが発生しました。", "error");
+      }
+    };
+
+    // オンラインデータ同期の開始
+    function startSyncListener(id) {
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+      const gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'games', id);
+      unsubscribeSnapshot = onSnapshot(gameDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const remoteData = docSnap.data();
+          state = { ...state, ...remoteData };
+          updateGameUI();
+          if (state.activeTab === 'sheet') {
+            renderScoreSheet();
+          }
+        }
+      }, (err) => {
+        console.error("Sync error:", err);
+      });
+    }
+
+    // ----------------------------------------------------
+    // スコア計算・ゲームロジック
+    // ----------------------------------------------------
+
+    // 指定時点の累積スコアを計算
+    function getCumulativeScore(history, teamId, targetInning, targetPlayerIdx) {
+      let sum = 0;
+      const teamHistory = history.filter(h => h.teamId === teamId);
+      
+      for (const h of teamHistory) {
+        if (h.inning < targetInning || (h.inning === targetInning && h.playerIdx <= targetPlayerIdx)) {
+          if (h.score === '-') continue;
+          const pts = parseInt(h.score) || 0;
+          sum += pts;
+          
+          // 50点超過時のバストルール
+          if (state.use50Rule && sum > 50) {
+            sum = 25;
+          }
+        }
+      }
+      return sum;
+    }
+
+    // チーム合計点
+    function getTeamTotalScore(teamId) {
+      const teamHistory = state.history.filter(h => h.teamId === teamId);
+      let sum = 0;
+      const sorted = [...teamHistory].sort((a, b) => a.inning - b.inning);
+
+      for (const h of sorted) {
+        if (h.score === '-') continue;
+        sum += parseInt(h.score) || 0;
+        if (state.use50Rule && sum > 50) {
+          sum = 25;
+        }
+      }
+      return sum;
+    }
+
+    // スコア入力
+    window.inputScore = async function(score) {
+      if (state.status === 'finished') {
+        showNotification("ゲームは終了しています。", "info");
+        return;
+      }
+
+      const turn = state.currentTurn;
+      const teamId = turn.teamId;
+      const inning = turn.inning;
+      const players = state.teams[teamId].players;
+      // このイニング（ラウンド）に投げる順番のプレイヤーインデックス
+      const playerIdx = (inning - 1) % players.length;
+      const playerName = players[playerIdx] || `プレイヤー${playerIdx + 1}`;
+
+      const previousTotal = getCumulativeScore(state.history, teamId, inning, playerIdx - 1);
+      
+      let isBust = false;
+      let addedScore = score === '-' ? 0 : score;
+      let nextCumulative = previousTotal + addedScore;
+      
+      // 50点超過判定
+      if (state.use50Rule && nextCumulative > 50) {
+        nextCumulative = 25;
+        isBust = true;
+        showNotification(`${playerName}さん 50点超過！25点へリセットされます。`, "info");
+      }
+
+      const newRecord = {
+        id: `${teamId}-${inning}-${playerIdx}-${Date.now()}`,
+        inning,
+        teamId,
+        playerIdx,
+        score: score,
+        cumulative: nextCumulative,
+        isBust,
+        isMiss: score === 0 || score === '-'
+      };
+
+      const newHistory = [...state.history, newRecord];
+
+      // 3回連続ミス判定
+      if (state.use3MissRule && (score === 0 || score === '-')) {
+        const playerThrows = newHistory.filter(h => h.teamId === teamId && h.playerIdx === playerIdx);
+        const zeroStreak = playerThrows.reduce((acc, curr) => {
+          if (curr.score === 0 || curr.score === '-') return acc + 1;
+          return 0;
+        }, 0);
+
+        if (zeroStreak >= 3) {
+          showNotification(`${playerName}さんは3連続ミスで失格になりました！`, "error");
+        }
+      }
+
+      // 勝敗チェック
+      let gameStatus = 'playing';
+      let winner = null;
+
+      if (nextCumulative === 50) {
+        gameStatus = 'finished';
+        winner = teamId;
+        showNotification(`🎉 ${state.teams[teamId].name} が勝利しました！`, "success");
+      }
+
+      // 交互にチームを切り替え、すべてのチームがそのイニングで投げ終えたら次のイニングへ
+      let nextTeamId = teamId;
+      let nextInning = inning;
+
+      if (gameStatus === 'playing') {
+        const currentTeamIdx = state.teamIds.indexOf(teamId);
+        if (currentTeamIdx < state.teamIds.length - 1) {
+          // 次のチームへ
+          nextTeamId = state.teamIds[currentTeamIdx + 1];
+        } else {
+          // すべてのチームが投げ終えたので、次のイニングの最初のチームへ戻る
+          nextTeamId = state.teamIds[0];
+          nextInning = inning + 1;
+        }
+      }
+
+      state = {
+        ...state,
+        history: newHistory,
+        currentTurn: {
+          teamId: nextTeamId,
+          inning: nextInning
+        },
+        status: gameStatus,
+        winner: winner,
+        updatedAt: Date.now()
+      };
+
+      updateGameUI();
+      
+      if (state.connectionMode === 'online' && firebaseAvailable) {
+        try {
+          const gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'games', state.roomId);
+          await updateDoc(gameDocRef, state);
+        } catch (err) {
+          console.error("Firestore sync write failed:", err);
+        }
+      }
+    };
+
+    // 1手取り消す
+    window.undoLastAction = async function() {
+      if (state.history.length === 0) return;
+
+      const newHistory = [...state.history];
+      const removed = newHistory.pop();
+
+      state = {
+        ...state,
+        history: newHistory,
+        currentTurn: {
+          teamId: removed.teamId,
+          inning: removed.inning
+        },
+        status: 'playing',
+        winner: null,
+        updatedAt: Date.now()
+      };
+
+      showNotification("最後の操作を取り消しました。", "info");
+      updateGameUI();
+
+      if (state.activeTab === 'sheet') {
+        renderScoreSheet();
+      }
+
+      if (state.connectionMode === 'online' && firebaseAvailable) {
+        try {
+          const gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'games', state.roomId);
+          await updateDoc(gameDocRef, state);
+        } catch (err) {
+          console.error("Firestore undo fail:", err);
+        }
+      }
+    };
+
+    // ゲームの完全リセット
+    window.confirmResetGame = async function() {
+      const isConfirmed = confirm("スコア履歴をすべてリセットして最初からやり直しますか？");
+      if (!isConfirmed) return;
+
+      state = {
+        ...state,
+        history: [],
+        currentTurn: {
+          teamId: state.teamIds[0],
+          inning: 1
+        },
+        status: 'playing',
+        winner: null,
+        updatedAt: Date.now()
+      };
+
+      showNotification("ゲームをリセットしました。", "success");
+      updateGameUI();
+
+      if (state.activeTab === 'sheet') {
+        renderScoreSheet();
+      }
+
+      if (state.connectionMode === 'online' && firebaseAvailable) {
+        try {
+          const gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'games', state.roomId);
+          await updateDoc(gameDocRef, state);
+        } catch (err) {
+          console.error("Firestore reset error:", err);
+        }
+      }
+    };
+
+    // 途中退出
+    window.confirmLeaveGame = function() {
+      const isConfirmed = confirm("ホーム画面に戻りますか？現在のゲームを退出します。");
+      if (isConfirmed) {
+        if (unsubscribeSnapshot) unsubscribeSnapshot();
+        changeScreen('home');
+      }
+    };
+
+    // 部屋IDコピー
+    window.copyRoomId = function() {
+      try {
+        const tempInput = document.createElement("input");
+        tempInput.value = state.roomId;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+
+        const textSpan = document.getElementById('copy-text');
+        const icon = document.getElementById('copy-icon');
+
+        textSpan.textContent = 'コピー完了!';
+        icon.className = 'fa-solid fa-check text-green-300';
+        showNotification("部屋番号をコピーしました！仲間に共有してください。", "success");
+
+        setTimeout(() => {
+          textSpan.textContent = 'コード共有';
+          icon.className = 'fa-solid fa-copy';
+        }, 2000);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    // ----------------------------------------------------
+    // レンダリング＆UI更新
+    // ----------------------------------------------------
+    function updateGameUI() {
+      // 部屋番号の表示
+      const shareBar = document.getElementById('room-share-bar');
+      if (state.connectionMode === 'online') {
+        shareBar.classList.remove('hidden');
+        document.getElementById('display-room-id').textContent = state.roomId;
+      } else {
+        shareBar.classList.add('hidden');
+      }
+
+      // 得点パネル（簡易得点インジケータ）
+      const scoreCardsContainer = document.getElementById('score-cards-container');
+      if (scoreCardsContainer) {
+        scoreCardsContainer.innerHTML = '';
+        
+        const totalTeams = state.teamIds.length;
+        const gridCols = totalTeams <= 2 ? 'grid-cols-2' : (totalTeams === 3 ? 'grid-cols-3' : 'grid-cols-2');
+        scoreCardsContainer.className = `grid ${gridCols} gap-3`;
+        
+        state.teamIds.forEach(tId => {
+          const team = state.teams[tId];
+          const total = getTeamTotalScore(tId);
+          const brand = team.brand;
+          const isCurrent = state.currentTurn.teamId === tId && state.status === 'playing';
+          
+          let cardStyle = '';
+          if (isCurrent) {
+            cardStyle = `bg-${brand}-medium text-white border-${brand}-dark shadow-md ring-2 ring-${brand}-medium/50 scale-102 font-black`;
+          } else {
+            cardStyle = `bg-${brand}-light text-${brand}-text border-${brand}-medium/20`;
+          }
+          
+          scoreCardsContainer.innerHTML += `
+            <div id="score-card-${tId}" class="p-3 rounded-2xl border text-center transition-all ${cardStyle}">
+              <span class="text-[10px] font-black block truncate">${team.name}</span>
+              <span class="text-2xl font-black block"><span>${total}</span> <span class="text-xs">点</span></span>
+            </div>
+          `;
+        });
+      }
+
+      const turn = state.currentTurn;
+      const turnTeam = state.teams[turn.teamId];
+      const players = turnTeam.players;
+      // イニングに基づいて現在の順番プレイヤーを算出
+      const playerIdx = (turn.inning - 1) % players.length;
+      const playerName = players[playerIdx] || `プレイヤー${playerIdx + 1}`;
+
+      document.getElementById('display-inning').textContent = turn.inning;
+      document.getElementById('display-player-order').textContent = playerIdx + 1;
+      document.getElementById('display-player-name').textContent = `${playerName} さん`;
+
+      const badge = document.getElementById('display-team-badge');
+      const card = document.getElementById('turn-indicator-card');
+      const turnBrand = turnTeam.brand;
+
+      badge.textContent = turnTeam.name;
+      badge.className = `text-[10px] font-black px-2.5 py-1 rounded-full bg-${turnBrand}-medium text-white shadow-xs`;
+      card.className = `p-4 rounded-2xl text-center space-y-2 border shadow-sm transition-all bg-${turnBrand}-light border-${turnBrand}-medium/30 fade-in`;
+
+      // ボタンの色を現在アクティブなチームカラーに自動追従
+      const scoreButtons = document.querySelectorAll('.score-btn');
+      scoreButtons.forEach(btn => {
+        btn.className = `score-btn bg-white hover:bg-${turnBrand}-light/30 text-slate-800 font-black text-lg p-3.5 rounded-xl border border-slate-200 shadow-sm active:bg-${turnBrand}-light transition-all flex flex-col items-center justify-center hover:border-${turnBrand}-medium/40`;
+      });
+
+      // 連続ミス警告判定
+      const warningContainer = document.getElementById('miss-warning-container');
+      const warningText = document.getElementById('miss-warning-text');
+      if (state.status === 'playing') {
+        const playerThrows = state.history.filter(h => h.teamId === turn.teamId && h.playerIdx === playerIdx);
+        const zeroStreak = playerThrows.reduce((acc, curr) => {
+          if (curr.score === 0 || curr.score === '-') return acc + 1;
+          return 0;
+        }, 0);
+
+        if (zeroStreak > 0 && state.use3MissRule) {
+          warningContainer.classList.remove('hidden');
+          warningText.textContent = `⚠️ 現在 ${zeroStreak}回 連続ミス (あと ${3 - zeroStreak}回ミスで失格となります)`;
+        } else {
+          warningContainer.classList.add('hidden');
+        }
+      } else {
+        warningContainer.classList.add('hidden');
+      }
+
+      // Undoボタンのアクティビティ
+      const undoBtn = document.getElementById('btn-undo');
+      const sheetUndoBtn = document.getElementById('sheet-btn-undo');
+      if (state.history.length === 0) {
+        undoBtn.disabled = true;
+        undoBtn.className = "flex-1 bg-slate-100 text-slate-400 border border-slate-200 font-bold py-2.5 rounded-xl transition-all text-xs flex items-center justify-center space-x-1.5 cursor-not-allowed";
+        if (sheetUndoBtn) sheetUndoBtn.classList.add('hidden');
+      } else {
+        undoBtn.disabled = false;
+        undoBtn.className = "flex-1 bg-white text-slate-600 border border-slate-300 font-bold py-2.5 rounded-xl shadow-xs hover:bg-slate-50 transition-all text-xs flex items-center justify-center space-x-1.5";
+        if (sheetUndoBtn) sheetUndoBtn.classList.remove('hidden');
+      }
+
+      // 終了かプレイ中かの表示切替
+      const inputPanel = document.getElementById('input-panel');
+      const winCard = document.getElementById('win-celebration-card');
+
+      if (state.status === 'finished') {
+        inputPanel.classList.add('hidden');
+        card.classList.add('hidden');
+        winCard.classList.remove('hidden');
+        document.getElementById('winner-team-name').textContent = `🏆 ${state.teams[state.winner]?.name} 🏆`;
+      } else {
+        inputPanel.classList.remove('hidden');
+        card.classList.remove('hidden');
+        winCard.classList.add('hidden');
+      }
+
+      // サマリー表示エリアの自動生成
+      renderSummaryFooter();
+    }
+
+    // サマリー部分の描画
+    function renderSummaryFooter() {
+      const summaryFooter = document.getElementById('score-summary-footer');
+      if (!summaryFooter) return;
+
+      const totalTeams = state.teamIds.length;
+      const gridCols = totalTeams <= 2 ? 'grid-cols-2' : 'grid-cols-3';
+      
+      let summaryCards = '';
+      state.teamIds.forEach(tId => {
+        const team = state.teams[tId];
+        const total = getTeamTotalScore(tId);
+        const brand = team.brand;
+        
+        summaryCards += `
+          <div class="p-3 rounded-xl bg-${brand}-light border border-${brand}-medium/20 text-center">
+            <span class="text-xs font-black text-${brand}-text block truncate">${team.name}</span>
+            <div class="mt-1">
+              <span class="text-xs text-slate-500">現在:</span>
+              <span class="text-xl font-black text-${brand}-text ml-1">${total} 点</span>
+            </div>
+            <div class="text-[10px] text-slate-500 mt-1 font-bold">
+              50点まであと <span class="font-extrabold text-${brand}-text text-sm">${Math.max(0, 50 - total)}</span> 点
+            </div>
+          </div>
+        `;
+      });
+
+      summaryFooter.innerHTML = `
+        <h4 class="text-xs font-black text-slate-500 uppercase tracking-wider text-center">試合状況サマリー</h4>
+        <div class="grid ${gridCols} gap-3">
+          ${summaryCards}
+        </div>
+      `;
+    }
+
+    function renderScoreSheet() {
+      const table = document.getElementById('score-sheet-table');
+      if (!table) return;
+
+      const teamCount = state.teamIds.length;
+      
+      // チーム数、及びプレイヤー数に応じて、テーブル内のサイズ（文字サイズ、パディング等）を動的に極限まで縮小
+      let sizeClass = 'text-[11px]';
+      let paddingClass = 'py-2 px-0.5';
+      let fontHeadClass = 'text-xs';
+      
+      if (teamCount === 3) {
+        sizeClass = 'text-[9px]';
+        paddingClass = 'py-1 px-0.5';
+        fontHeadClass = 'text-[10px]';
+      } else if (teamCount >= 4) {
+        sizeClass = 'text-[8px]';
+        paddingClass = 'py-0.5 px-[1px]';
+        fontHeadClass = 'text-[8px]';
+      }
+
+      // 1. 各列の横幅（割合）をピタッと揃えるための <colgroup> タグの生成
+      let totalColumns = 1; // イニング列
+      state.teamIds.forEach(tId => {
+        totalColumns += state.teams[tId].players.length + 1; // プレイヤー列 + 合計列
+      });
+
+      let colgroupHTML = '<colgroup>';
+      const inningWidth = teamCount >= 4 ? 12 : 8;
+      colgroupHTML += `<col style="width: ${inningWidth}%">`;
+      
+      const remainingWidth = 100 - inningWidth;
+      const otherColWidth = remainingWidth / (totalColumns - 1);
+      
+      for (let i = 1; i < totalColumns; i++) {
+        colgroupHTML += `<col style="width: ${otherColWidth}%">`;
+      }
+      colgroupHTML += '</colgroup>';
+
+      // 2. ヘッダーの生成 (チーム名行)
+      let headHTML = `
+        <thead>
+          <tr class="border-b border-slate-300">
+            <th class="bg-slate-100 py-2.5 text-[9px] font-bold text-slate-500 border-r border-slate-300"></th>
+      `;
+
+      state.teamIds.forEach(tId => {
+        const team = state.teams[tId];
+        const len = team.players.length;
+        const brand = team.brand;
+        headHTML += `
+          <th colSpan="${len}" class="bg-${brand}-light text-${brand}-text py-2 ${fontHeadClass} font-black border-r border-slate-300 truncate px-0.5">
+            ${team.name}
+          </th>
+          <th class="bg-${brand}-medium text-white py-2 ${fontHeadClass} font-black border-r border-slate-300">
+            合計
+          </th>
+        `;
+      });
+      headHTML += `</tr>`;
+
+      // 3. 投擲順（1, 2, 3...）行の生成
+      headHTML += `<tr class="border-b border-slate-200 bg-slate-50 text-[8px] text-slate-400">`;
+      headHTML += `<th class="border-r border-slate-200 bg-slate-100"></th>`;
+      state.teamIds.forEach(tId => {
+        const team = state.teams[tId];
+        const len = team.players.length;
+        const brand = team.brand;
+        for (let i = 0; i < len; i++) {
+          headHTML += `<th class="py-0.5 border-r border-${brand}-light text-${brand}-text font-bold">${i+1}</th>`;
+        }
+        headHTML += `<th class="bg-${brand}-light/40 border-r border-slate-200"></th>`;
+      });
+      headHTML += `</tr>`;
+
+      // 4. プレイヤー名行の生成
+      headHTML += `<tr class="border-b border-slate-300 text-slate-700">`;
+      headHTML += `<th class="py-1.5 font-bold text-[8px] text-slate-400 border-r border-slate-300 bg-slate-100">投擲</th>`;
+      state.teamIds.forEach(tId => {
+        const team = state.teams[tId];
+        const len = team.players.length;
+        const brand = team.brand;
+        for (let i = 0; i < len; i++) {
+          const name = team.players[i];
+          const isCurrentInning = state.currentTurn.teamId === tId && state.status === 'playing';
+          const isActiveForTurn = isCurrentInning && ((state.currentTurn.inning - 1) % len) === i;
+          
+          headHTML += `
+            <th class="${paddingClass} border-r border-${brand}-medium/20 font-black truncate bg-${brand}-light/30 text-${brand}-text ${sizeClass} ${isActiveForTurn ? `ring-2 ring-${brand}-medium ring-inset bg-${brand}-light` : ''}">
+              ${name}
+            </th>
+          `;
+        }
+        headHTML += `<th class="bg-${brand}-light text-${brand}-text border-r border-slate-300 font-black ${sizeClass}">合計</th>`;
+      });
+      headHTML += `</tr></thead>`;
+
+      // 5. ボディの生成 (イニング行)
+      let bodyHTML = `<tbody>`;
+      const maxInningRows = Math.max(
+        10, 
+        state.history.length > 0 ? Math.max(...state.history.map(h => h.inning)) + 1 : 1
+      );
+
+      for (let inningNum = 1; inningNum <= maxInningRows; inningNum++) {
+        const isCurrentInning = state.currentTurn.inning === inningNum;
+        const rowBg = inningNum % 2 !== 0 ? 'bg-slate-50' : 'bg-white';
+
+        bodyHTML += `
+          <tr class="${rowBg} ${isCurrentInning ? 'border-y-2 border-brandA-medium font-semibold' : 'border-b border-slate-150'}">
+            <!-- イニング番号 -->
+            <td class="text-center py-2 text-[10px] font-bold text-slate-500 border-r border-slate-200 bg-slate-100">
+              ${inningNum}
+            </td>
+        `;
+
+        state.teamIds.forEach(tId => {
+          const team = state.teams[tId];
+          const len = team.players.length;
+          const brand = team.brand;
+
+          const activePlayerIdx = (inningNum - 1) % len;
+
+          for (let i = 0; i < len; i++) {
+            if (i === activePlayerIdx) {
+              const scoreVal = getScoreForCell(tId, i, inningNum);
+              bodyHTML += `
+                <td class="text-center ${paddingClass} ${sizeClass} font-bold border-r border-${brand}-medium/20 text-${brand}-text bg-${brand}-light/20">
+                  ${scoreVal}
+                </td>
+              `;
+            } else {
+              bodyHTML += `
+                <td class="text-center ${paddingClass} border-r border-slate-150 bg-slant-gray opacity-45">
+                </td>
+              `;
+            }
+          }
+          bodyHTML += `
+            <td class="text-center ${paddingClass} font-black ${sizeClass} bg-${brand}-light/65 text-${brand}-text border-r border-slate-300">
+              ${getInningCumulative(tId, inningNum)}
+            </td>
+          `;
+        });
+
+        bodyHTML += `</tr>`;
+      }
+      bodyHTML += `</tbody>`;
+
+      table.innerHTML = colgroupHTML + headHTML + bodyHTML;
+    }
+
+    // テーブルセル用得点取得ヘルパー
+    function getScoreForCell(teamId, playerIdx, inningNum) {
+      const found = state.history.find(h => h.inning === inningNum && h.teamId === teamId && h.playerIdx === playerIdx);
+      if (!found) return '';
+      if (found.isBust) return `${found.score}<br><span class="text-[7px] text-rose-500 font-bold block leading-none">(超過)</span>`;
+      return found.score;
+    }
+
+    // 累計スコア計算（各イニング時点の正しい累積を算出。未投擲の未来イニングは空欄）
+    function getInningCumulative(teamId, inningNum) {
+      const currentInning = state.currentTurn.inning;
+
+      if (inningNum > currentInning) return '';
+
+      if (inningNum === currentInning) {
+        const hasThrown = state.history.some(h => h.inning === inningNum && h.teamId === teamId);
+        if (!hasThrown) return '';
+      }
+
+      const teamHist = state.history.filter(h => h.teamId === teamId && h.inning <= inningNum);
+      if (teamHist.length === 0) return '';
+      
+      let sum = 0;
+      const sorted = [...teamHist].sort((a, b) => a.inning - b.inning);
+      for (const h of sorted) {
+        if (h.score === '-') continue;
+        sum += parseInt(h.score) || 0;
+        
+        if (state.use50Rule && sum > 50) {
+          sum = 25;
+        }
+      }
+      return sum;
+    }
+
+    // ----------------------------------------------------
+    // アプリ起動時の初期セットアップ
+    // ----------------------------------------------------
+    window.onload = function() {
+      changeScreen('home');
+    };
+
+  </script>
+</body>
+</html>
